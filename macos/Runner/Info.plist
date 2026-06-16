@@ -8,12 +8,14 @@
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconFile</key>
 	<string></string>
+	<key>CFBundleDisplayName</key>
+	<string>PayTrack</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>PayTrack</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -26,6 +28,12 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
+	<key>NSCameraUsageDescription</key>
+	<string>PayTrack needs camera access to let you take photos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PayTrack needs microphone access when recording videos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>PayTrack needs photo library access to let you choose images.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

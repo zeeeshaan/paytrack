@@ -4,6 +4,9 @@ class AppConstants {
   static const String iconPath = 'assets/icons';
   static const String lottie = 'assets/lottie';
 
+  // App Logo
+  static const String appLogo = 'assets/images/paytrack_app_icon.png';
+
   // Social Login Assets
   static const String googleIcon = '$assetPath/googlelogo.png';
   static const String appleIcon = '$assetPath/applelogo.png';

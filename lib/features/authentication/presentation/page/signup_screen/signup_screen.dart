@@ -4,6 +4,7 @@ import '../../../../../core/constants/app_assets.dart';
 import '../../../../../core/constants/app_strings.dart';
 import '../../../../../core/responsive/app_responsive.dart';
 import '../../../../../shared/app_widgets/app_toast.dart';
+import '../../../../business_setup/presentation/page/business_setup.dart';
 import '../../widgets/signup_widgets/backto_login/backto_login.dart';
 import '../../widgets/signup_widgets/header/header.dart';
 import '../../widgets/signup_widgets/signup_button/signup_button.dart';
@@ -166,8 +167,12 @@ class _SignupScreenState extends State<SignupScreen> {
           context,
           message: 'Account created successfully!',
         );
-        // Navigate back to login screen
-        Navigator.of(context).pop();
+        // Navigate to business setup screen
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => const BusinessSetupScreen(),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -182,7 +187,6 @@ class _SignupScreenState extends State<SignupScreen> {
       }
     }
   }
-
   void _handleBackToLogin() {
     Navigator.of(context).pop();
   }
