@@ -1,6 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/constants/app_color.dart';
 import '../../core/responsive/app_responsive.dart';
+
+/// Digits-only keyboard for phone fields.
+final List<TextInputFormatter> kDigitsOnlyInputFormatters = [
+  FilteringTextInputFormatter.digitsOnly,
+];
+
+/// Numbers with optional decimal for amounts.
+final List<TextInputFormatter> kAmountInputFormatters = [
+  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+];
 
 class AppTextField extends StatefulWidget {
   final String label;
@@ -23,6 +34,8 @@ class AppTextField extends StatefulWidget {
   final Color? labelColor;
   final Color? borderColor;
   final double? borderRadius;
+  final List<TextInputFormatter>? inputFormatters;
+  final VoidCallback? onEditingComplete;
 
   const AppTextField({
     Key? key,
@@ -46,6 +59,8 @@ class AppTextField extends StatefulWidget {
     this.labelColor,
     this.borderColor,
     this.borderRadius,
+    this.inputFormatters,
+    this.onEditingComplete,
   }) : super(key: key);
 
   @override
@@ -113,11 +128,13 @@ class _AppTextFieldState extends State<AppTextField> {
           controller: widget.controller,
           focusNode: _focusNode,
           keyboardType: widget.keyboardType,
+          inputFormatters: widget.inputFormatters,
           obscureText: widget.obscureText,
           maxLines: widget.obscureText ? 1 : widget.maxLines,
           minLines: widget.minLines,
           textInputAction: widget.textInputAction,
           onChanged: widget.onChanged,
+          onEditingComplete: widget.onEditingComplete,
           style: TextStyle(
             fontSize: sizes.fontRegular,
             color: AppColors.darkText,

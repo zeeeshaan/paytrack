@@ -86,7 +86,7 @@ class ForgotPasswordSuccessDialog extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'Click the link in the email to reset your password. If you don\'t see it, check your spam folder.',
+              'Open the link on this phone where PayTrack is installed. The app will open so you can set a new password. Check spam if you do not see the email.',
               style: TextStyle(
                 fontSize: sizes.fontSmall,
                 color: AppColors.darkGray,

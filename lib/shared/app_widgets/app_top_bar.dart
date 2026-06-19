@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:paytrack/core/constants/app_color.dart';
 import 'package:paytrack/core/constants/app_text.dart';
+import 'package:paytrack/core/helper/keyboard_dismiss.dart';
 import 'package:paytrack/core/responsive/app_responsive.dart';
 
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
@@ -126,7 +127,7 @@ class AppPage extends StatelessWidget {
           left: false,
           right: false,
           bottom: bottomNavigationBar == null,
-          child: body,
+          child: KeyboardDismissOnTap(child: body),
         ),
         bottomNavigationBar: bottomNavigationBar,
         floatingActionButton: floatingActionButton,

@@ -8,20 +8,24 @@ class LoginFormFields extends StatefulWidget {
   final TextEditingController passwordController;
   final String? emailError;
   final String? passwordError;
+  final bool rememberMe;
+  final ValueChanged<bool> onRememberMeChanged;
   final Function(String) onEmailChanged;
   final Function(String) onPasswordChanged;
   final VoidCallback onForgotPassword;
 
   const LoginFormFields({
-    Key? key,
+    super.key,
     required this.emailController,
     required this.passwordController,
     this.emailError,
     this.passwordError,
+    required this.rememberMe,
+    required this.onRememberMeChanged,
     required this.onEmailChanged,
     required this.onPasswordChanged,
     required this.onForgotPassword,
-  }) : super(key: key);
+  });
 
   @override
   State<LoginFormFields> createState() => _LoginFormFieldsState();
@@ -34,7 +38,6 @@ class _LoginFormFieldsState extends State<LoginFormFields> {
 
     return Column(
       children: [
-        // Email Field
         AppTextField(
           label: AppStrings.emailLabel,
           hintText: AppStrings.emailHint,
@@ -45,28 +48,66 @@ class _LoginFormFieldsState extends State<LoginFormFields> {
           showErrorBorder: widget.emailError != null,
         ),
         SizedBox(height: sizes.paddingMedium),
-        // Password Field
         AppTextFieldPassword(
           label: AppStrings.passwordLabel,
           hintText: AppStrings.passwordHint,
           controller: widget.passwordController,
           onChanged: widget.onPasswordChanged,
         ),
-        SizedBox(height: sizes.paddingSmall),
-        // Forgot Password Link
-        Align(
-          alignment: Alignment.centerRight,
-          child: GestureDetector(
-            onTap: widget.onForgotPassword,
-            child: Text(
-              AppStrings.forgotPassword,
-              style: TextStyle(
-                fontSize: sizes.fontSmall,
-                color: Color(0xFF1E40AF),
-                fontWeight: FontWeight.w600,
+        if (widget.passwordError != null && widget.passwordError!.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: sizes.paddingSmall),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                widget.passwordError!,
+                style: TextStyle(
+                  fontSize: sizes.fontXSmall,
+                  color: const Color(0xFFDC2626),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ),
+        SizedBox(height: sizes.paddingSmall),
+        Row(
+          children: [
+            SizedBox(
+              height: 24,
+              width: 24,
+              child: Checkbox(
+                value: widget.rememberMe,
+                activeColor: const Color(0xFF1E40AF),
+                onChanged: (value) {
+                  widget.onRememberMeChanged(value ?? false);
+                },
+              ),
+            ),
+            SizedBox(width: sizes.paddingSmall),
+            GestureDetector(
+              onTap: () => widget.onRememberMeChanged(!widget.rememberMe),
+              child: Text(
+                AppStrings.rememberMe,
+                style: TextStyle(
+                  fontSize: sizes.fontSmall,
+                  color: const Color(0xFF374151),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const Spacer(),
+            GestureDetector(
+              onTap: widget.onForgotPassword,
+              child: Text(
+                AppStrings.forgotPassword,
+                style: TextStyle(
+                  fontSize: sizes.fontSmall,
+                  color: const Color(0xFF1E40AF),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

@@ -14,11 +14,14 @@ class ReceiptTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sizes = ResponsiveSizes(context);
-    final isPaid = receipt.status == ReceiptStatus.paid;
+    final isPaid = receipt.isFullyPaid;
     final statusColor = isPaid ? AppColors.success : AppColors.warning;
     final statusText = isPaid
         ? AppStrings.paidStatus
         : AppStrings.pendingStatus;
+    final displayAmount = isPaid
+        ? receipt.formattedAmount
+        : receipt.formattedAmountPending;
 
     return Material(
       color: Colors.transparent,
@@ -73,7 +76,7 @@ class ReceiptTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   AppText(
-                    receipt.formattedAmount,
+                    displayAmount,
                     fontSize: sizes.fontRegular,
                     fontWeight: FontWeight.w700,
                     color: AppColors.darkText,

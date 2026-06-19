@@ -1,42 +1,63 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:paytrack/core/constants/app_color.dart';
 import 'package:paytrack/core/constants/app_strings.dart';
 import 'package:paytrack/core/constants/app_text.dart';
 import 'package:paytrack/core/receipt_template/receipt_template.dart';
-import 'package:paytrack/core/receipt_template/receipt_template_store.dart';
 import 'package:paytrack/core/responsive/app_responsive.dart';
 import 'package:paytrack/features/receipt_screen/data/models/receipt_item.dart';
 import 'package:paytrack/features/receipt_screen/presentation/widgets/receipt_card/receipt_preview_card.dart';
+import 'package:paytrack/features/setting_screen/domain/receipt_design_bloc/receipt_design_bloc.dart';
+import 'package:paytrack/features/setting_screen/domain/receipt_design_bloc/receipt_design_event.dart';
+import 'package:paytrack/features/setting_screen/domain/receipt_design_bloc/receipt_design_state.dart';
 import 'package:paytrack/shared/app_widgets/app_button.dart';
 import 'package:paytrack/shared/app_widgets/app_toast.dart';
 import 'package:paytrack/shared/app_widgets/app_top_bar.dart';
 
-class ReceiptDesignScreen extends StatefulWidget {
+/// Receipt design screen — UI only. Business logic lives in [ReceiptDesignBloc].
+class ReceiptDesignScreen extends StatelessWidget {
   const ReceiptDesignScreen({super.key});
 
   @override
-  State<ReceiptDesignScreen> createState() => _ReceiptDesignScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => ReceiptDesignBloc()..add(const ReceiptDesignStarted()),
+      child: const _ReceiptDesignView(),
+    );
+  }
 }
 
-class _ReceiptDesignScreenState extends State<ReceiptDesignScreen> {
-  late ReceiptTemplate _selectedTemplate;
-  late bool _showPaidStamp;
+class _ReceiptDesignView extends StatefulWidget {
+  const _ReceiptDesignView();
 
   @override
-  void initState() {
-    super.initState();
-    final current = ReceiptTemplateStore.instance.current;
-    _selectedTemplate = current;
-    _showPaidStamp = current.showPaidStamp;
-  }
+  State<_ReceiptDesignView> createState() => _ReceiptDesignViewState();
+}
+
+class _ReceiptDesignViewState extends State<_ReceiptDesignView> {
+  ReceiptTemplate _selectedTemplate = ReceiptTemplate.classic;
+  bool _showPaidStamp = true;
+  bool _didSyncFromBloc = false;
 
   ReceiptTemplate get _previewTemplate =>
       _selectedTemplate.copyWith(showPaidStamp: _showPaidStamp);
 
-  void _saveTemplate() {
-    ReceiptTemplateStore.instance.update(_previewTemplate);
-    AppToast.success(context, message: AppStrings.receiptDesignSaved);
-    Navigator.of(context).pop();
+  void _syncFromBloc(ReceiptDesignState state) {
+    if (_didSyncFromBloc &&
+        state.status != ReceiptDesignStatus.loaded &&
+        state.status != ReceiptDesignStatus.success) {
+      return;
+    }
+
+    _selectedTemplate = state.selectedTemplate;
+    _showPaidStamp = state.selectedTemplate.showPaidStamp;
+    _didSyncFromBloc = true;
+  }
+
+  void _onSavePressed() {
+    context.read<ReceiptDesignBloc>().add(
+          ReceiptDesignSaveSubmitted(template: _previewTemplate),
+        );
   }
 
   @override
@@ -44,86 +65,181 @@ class _ReceiptDesignScreenState extends State<ReceiptDesignScreen> {
     final sizes = ResponsiveSizes(context);
     final previewReceipt = ReceiptMockData.items.first;
 
-    return AppPage(
-      appBar: AppTopBar(
-        title: AppStrings.receiptDesignTitle,
-        showBackButton: true,
-        centerTitle: true,
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(sizes.paddingMedium),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppText(
-                    AppStrings.receiptDesignSubtitle,
-                    fontSize: sizes.fontRegular,
-                    color: AppColors.darkGray,
-                  ),
-                  SizedBox(height: sizes.paddingMedium),
-                  Container(
-                    padding: EdgeInsets.all(sizes.paddingMedium),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryDarkest,
-                      borderRadius: BorderRadius.circular(
-                        sizes.cardBorderRadius,
-                      ),
-                    ),
-                    child: ReceiptPreviewCard(
-                      receipt: previewReceipt,
-                      template: _previewTemplate,
-                    ),
-                  ),
-                  SizedBox(height: sizes.paddingLarge),
-                  AppText(
-                    AppStrings.chooseTemplateLabel,
-                    fontSize: sizes.fontSmall,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primaryBlue,
-                  ),
-                  SizedBox(height: sizes.paddingSmall),
-                  ...ReceiptTemplate.presets.map(_buildTemplateOption),
-                  SizedBox(height: sizes.paddingMedium),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _showPaidStamp,
-                    activeThumbColor: AppColors.primaryBlue,
-                    title: AppText(
-                      AppStrings.showPaidStampLabel,
-                      fontSize: sizes.fontRegular,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.darkText,
-                    ),
-                    subtitle: AppText(
-                      AppStrings.showPaidStampHint,
-                      fontSize: sizes.fontSmall,
-                      color: AppColors.darkGray,
-                    ),
-                    onChanged: (value) {
-                      setState(() => _showPaidStamp = value);
-                    },
-                  ),
-                ],
+    return BlocListener<ReceiptDesignBloc, ReceiptDesignState>(
+      listenWhen: (previous, current) => previous.status != current.status,
+      listener: (context, state) async {
+        if (state.status == ReceiptDesignStatus.loaded ||
+            state.status == ReceiptDesignStatus.success) {
+          setState(() => _syncFromBloc(state));
+        }
+
+        if (state.status == ReceiptDesignStatus.success) {
+          await AppToast.success(
+            context,
+            message: AppStrings.receiptDesignSaved,
+          );
+          if (!context.mounted) return;
+          Navigator.of(context).pop();
+          return;
+        }
+
+        if (state.status == ReceiptDesignStatus.failure) {
+          await AppToast.error(
+            context,
+            message: state.failureMessage ??
+                'Failed to save receipt design. Please try again.',
+          );
+        }
+      },
+      child: BlocBuilder<ReceiptDesignBloc, ReceiptDesignState>(
+        builder: (context, state) {
+          if (state.status == ReceiptDesignStatus.loading && !_didSyncFromBloc) {
+            return AppPage(
+              appBar: AppTopBar(
+                title: AppStrings.receiptDesignTitle,
+                showBackButton: true,
+                centerTitle: true,
               ),
+              body: const Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          return AppPage(
+            appBar: AppTopBar(
+              title: AppStrings.receiptDesignTitle,
+              showBackButton: true,
+              centerTitle: true,
             ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              sizes.paddingMedium,
-              sizes.paddingMedium,
-              sizes.paddingMedium,
-              sizes.paddingLarge,
+            body: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.all(sizes.paddingMedium),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          AppStrings.receiptDesignSubtitle,
+                          fontSize: sizes.fontRegular,
+                          color: AppColors.darkGray,
+                        ),
+                        SizedBox(height: sizes.paddingMedium),
+                        Container(
+                          padding: EdgeInsets.all(sizes.paddingMedium),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                AppColors.primaryDarkest,
+                                AppColors.primaryDark,
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              sizes.cardBorderRadius + 4,
+                            ),
+                            border: Border.all(
+                              color: AppColors.white.withValues(alpha: 0.1),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryBlue.withValues(
+                                  alpha: 0.2,
+                                ),
+                                blurRadius: 24,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.white.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: AppText(
+                                      'LIVE PREVIEW',
+                                      fontSize: sizes.fontXSmall,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.white.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: sizes.paddingMedium),
+                              ReceiptPreviewCard(
+                                receipt: previewReceipt,
+                                template: _previewTemplate,
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: sizes.paddingLarge),
+                        AppText(
+                          AppStrings.chooseTemplateLabel,
+                          fontSize: sizes.fontSmall,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primaryBlue,
+                        ),
+                        SizedBox(height: sizes.paddingSmall),
+                        ...ReceiptTemplate.presets.map(_buildTemplateOption),
+                        SizedBox(height: sizes.paddingMedium),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _showPaidStamp,
+                          activeThumbColor: AppColors.primaryBlue,
+                          title: AppText(
+                            AppStrings.showPaidStampLabel,
+                            fontSize: sizes.fontRegular,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.darkText,
+                          ),
+                          subtitle: AppText(
+                            AppStrings.showPaidStampHint,
+                            fontSize: sizes.fontSmall,
+                            color: AppColors.darkGray,
+                          ),
+                          onChanged: state.isLoading
+                              ? null
+                              : (value) {
+                                  setState(() => _showPaidStamp = value);
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sizes.paddingMedium,
+                    sizes.paddingMedium,
+                    sizes.paddingMedium,
+                    sizes.paddingLarge,
+                  ),
+                  child: AppButton(
+                    text: AppStrings.saveReceiptDesign,
+                    width: double.infinity,
+                    isLoading: state.isLoading,
+                    isEnabled: !state.isLoading,
+                    onPressed: state.isLoading ? null : _onSavePressed,
+                  ),
+                ),
+              ],
             ),
-            child: AppButton(
-              text: AppStrings.saveReceiptDesign,
-              width: double.infinity,
-              onPressed: _saveTemplate,
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -144,50 +260,109 @@ class _ReceiptDesignScreenState extends State<ReceiptDesignScreen> {
               );
             });
           },
-          borderRadius: BorderRadius.circular(sizes.cardBorderRadius),
-          child: Container(
-            padding: EdgeInsets.all(sizes.paddingMedium),
+          borderRadius: BorderRadius.circular(sizes.cardBorderRadius + 2),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.all(isSelected ? 2 : 1),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? AppColors.primaryBlue.withOpacity(0.08)
-                  : AppColors.lightGray,
-              borderRadius: BorderRadius.circular(sizes.cardBorderRadius),
-              border: Border.all(
-                color: isSelected
-                    ? AppColors.primaryBlue
-                    : AppColors.mediumGray,
-                width: isSelected ? 1.5 : 1,
-              ),
+              borderRadius: BorderRadius.circular(sizes.cardBorderRadius + 2),
+              gradient: isSelected
+                  ? const LinearGradient(
+                      colors: [
+                        AppColors.primaryBlue,
+                        AppColors.emeraldGreen,
+                      ],
+                    )
+                  : null,
+              color: isSelected ? null : AppColors.mediumGray,
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: AppColors.primaryBlue.withValues(alpha: 0.28),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
             ),
-            child: Row(
-              children: [
-                _LayoutThumbnail(template: template),
-                SizedBox(width: sizes.paddingMedium),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(
-                        template.name,
-                        fontSize: sizes.fontRegular,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.darkText,
-                      ),
-                      SizedBox(height: sizes.paddingXSmall),
-                      AppText(
-                        template.description,
-                        fontSize: sizes.fontSmall,
-                        color: AppColors.darkGray,
-                      ),
-                    ],
-                  ),
+            child: Container(
+              padding: EdgeInsets.all(sizes.paddingMedium),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.white
+                    : AppColors.lightGray,
+                borderRadius: BorderRadius.circular(
+                  sizes.cardBorderRadius + 1,
                 ),
-                if (isSelected)
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.primaryBlue,
+              ),
+              child: Row(
+                children: [
+                  _LayoutThumbnail(
+                    template: template,
+                    isSelected: isSelected,
                   ),
-              ],
+                  SizedBox(width: sizes.paddingMedium),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AppText(
+                                template.name,
+                                fontSize: sizes.fontRegular,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.darkText,
+                              ),
+                            ),
+                            if (isSelected)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryBlue.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: AppText(
+                                  'Selected',
+                                  fontSize: sizes.fontXSmall,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryBlue,
+                                ),
+                              ),
+                          ],
+                        ),
+                        SizedBox(height: sizes.paddingXSmall),
+                        AppText(
+                          template.description,
+                          fontSize: sizes.fontSmall,
+                          color: AppColors.darkGray,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isSelected)
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: const BoxDecoration(
+                        color: AppColors.primaryBlue,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.check_rounded,
+                        color: AppColors.white,
+                        size: 18,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -197,16 +372,33 @@ class _ReceiptDesignScreenState extends State<ReceiptDesignScreen> {
 }
 
 class _LayoutThumbnail extends StatelessWidget {
-  final ReceiptTemplate template;
+  const _LayoutThumbnail({
+    required this.template,
+    this.isSelected = false,
+  });
 
-  const _LayoutThumbnail({required this.template});
+  final ReceiptTemplate template;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 48,
-      height: 56,
-      child: switch (template.layout) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                  color: template.accentColor.withValues(alpha: 0.35),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      child: SizedBox(
+        width: 52,
+        height: 60,
+        child: switch (template.layout) {
         ReceiptLayoutType.classicGradient => _thumb(
           top: _gradientBar(template.headerStart, template.headerEnd),
           body: _lines(3),
@@ -256,6 +448,7 @@ class _LayoutThumbnail extends StatelessWidget {
           ),
         ),
       },
+      ),
     );
   }
 
@@ -295,7 +488,7 @@ class _LayoutThumbnail extends StatelessWidget {
     return Column(
       children: List.generate(
         count,
-        (i) => Padding(
+        (index) => Padding(
           padding: const EdgeInsets.only(bottom: 3),
           child: Container(
             height: 3,

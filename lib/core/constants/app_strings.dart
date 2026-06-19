@@ -14,6 +14,7 @@ class AppStrings {
   static const String passwordLabel = 'Password';
   static const String passwordHint = 'Enter password';
   static const String forgotPassword = 'Forgot password?';
+  static const String rememberMe = 'Remember me';
   static const String signInButton = 'Sign In';
   static const String orText = 'OR';
   static const String continueWithGoogle = 'Continue with Google';
@@ -127,12 +128,46 @@ class AppStrings {
   static const String receiptDateLabel = 'Receipt Date';
   static const String currencyLabel = 'Currency';
   static const String currencyPreferenceLabel = 'Currency Preference';
+  static const String currencyConversionHint =
+      'Changing currency converts all your receipt amounts using today\'s exchange rate.';
   static const String itemsLabel = 'Items';
   static const String addItem = 'Add Item';
   static const String qtyLabelShort = 'Qty';
   static const String unitPriceLabel = 'Unit Price';
-  static const String itemDescriptionHint = 'Item description';
+  static const String itemDescriptionHint = 'e.g. Website development';
+  static const String itemAmountHint = 'Amount';
   static const String previewReceipt = 'Preview';
   static const String saveReceipt = 'Save Receipt';
   static const String receiptSaved = 'Receipt saved successfully!';
+  static const String amountPaidLabel = 'Amount Paid';
+  static const String balanceDueLabel = 'Balance Due';
+  static const String paymentLeftLabel = 'Payment Left';
+  static const String noRecentReceipts = 'No receipts yet';
+  static const String currencyFromBusinessHint = 'From business settings';
+  static const String receiptFromBusinessHint = 'Shown on your receipt';
+
+  // Receipt types
+  static const String receiptTypeTitle = 'What type of business are you?';
+  static const String receiptTypeSubtitle =
+      'Choose once — change anytime in Settings';
+  static const String receiptTypeMenuTitle = 'Receipt Type';
+  static const String receiptTypeSaved = 'Receipt type updated';
+
+  // Developer receipt
+  static const String purposeLabel = 'Purpose / Service';
+  static const String purposeHint = 'e.g. Website development, bug fixes';
+  static const String totalAmountLabel = 'Total Amount';
+  static const String clientCompanyLabel = 'Client / Company Name';
+
+  // Agency receipt
+  static const String projectNameLabel = 'Project Name';
+  static const String projectNameHint = 'e.g. Mobile App Redesign';
+  static const String projectDetailsLabel = 'Project Details';
+  static const String projectDetailsHint = 'What this payment is for';
+  static const String projectCostLabel = 'Project Cost';
+  static const String agencyClientLabel = 'Client Company / Name';
+
+  // Retail receipt
+  static const String productLabel = 'Product';
+  static const String productHint = 'Item name';
 }

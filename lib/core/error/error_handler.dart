@@ -62,9 +62,23 @@ class ErrorHandler {
 
     // Supabase AuthException
     if (runtimeType.contains('authexception')) {
+      final code = _extractCode(error);
+      final lowerMessage = message?.toLowerCase() ?? '';
+
+      if (code == 'over_email_send_rate_limit' ||
+          lowerMessage.contains('email rate limit')) {
+        return AppException.auth(
+          message:
+              'Too many emails were sent from this app. Please wait about an hour, or turn off email confirmation in Supabase for testing.',
+          code: code,
+          details: error,
+          stackTrace: stackTrace,
+        );
+      }
+
       return AppException.auth(
         message: message ?? 'Authentication failed. Please login again.',
-        code: _extractCode(error),
+        code: code,
         details: error,
         stackTrace: stackTrace,
       );
@@ -72,9 +86,31 @@ class ErrorHandler {
 
     // Supabase PostgrestException / database exception
     if (runtimeType.contains('postgrestexception')) {
+      final code = _extractCode(error);
+      if (code == 'PGRST205') {
+        return AppException.database(
+          message:
+              'A required database table is missing in Supabase. Please run the latest SQL migration.',
+          code: code,
+          details: error,
+          stackTrace: stackTrace,
+        );
+      }
+
+      if (code == 'PGRST116' ||
+          (message?.toLowerCase().contains('single json') ?? false)) {
+        return AppException.database(
+          message:
+              'Expected profile or business data was not found. Please try again or complete setup.',
+          code: code,
+          details: error,
+          stackTrace: stackTrace,
+        );
+      }
+
       return AppException.database(
         message: message ?? 'Database error. Please try again.',
-        code: _extractCode(error),
+        code: code,
         details: error,
         stackTrace: stackTrace,
       );

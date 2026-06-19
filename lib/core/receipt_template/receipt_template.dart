@@ -127,4 +127,26 @@ class ReceiptTemplate {
   static ReceiptTemplate fromLayout(ReceiptLayoutType layout) {
     return presets.firstWhere((template) => template.layout == layout);
   }
+
+  /// Stored in Supabase `user_preferences` as the default receipt design.
+  Map<String, dynamic> toPreferencesJson() {
+    return {
+      'receipt_layout': layout.name,
+      'show_paid_stamp': showPaidStamp,
+    };
+  }
+
+  /// Restores template from Supabase `user_preferences` row.
+  factory ReceiptTemplate.fromPreferencesJson(Map<String, dynamic> json) {
+    final layoutName =
+        json['receipt_layout'] as String? ?? ReceiptLayoutType.classicGradient.name;
+    final showPaidStamp = json['show_paid_stamp'] as bool? ?? true;
+
+    final layout = ReceiptLayoutType.values.firstWhere(
+      (value) => value.name == layoutName,
+      orElse: () => ReceiptLayoutType.classicGradient,
+    );
+
+    return ReceiptTemplate.fromLayout(layout).copyWith(showPaidStamp: showPaidStamp);
+  }
 }

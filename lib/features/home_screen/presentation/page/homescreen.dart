@@ -1,160 +1,238 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paytrack/core/business/business_settings_store.dart';
 import 'package:paytrack/core/constants/app_color.dart';
 import 'package:paytrack/core/constants/app_strings.dart';
 import 'package:paytrack/core/constants/app_text.dart';
+import 'package:paytrack/core/helper/money_formatter.dart';
 import 'package:paytrack/core/responsive/app_responsive.dart';
-import 'package:paytrack/features/receipt_screen/data/models/receipt_item.dart';
+import 'package:paytrack/features/home_screen/domain/home_bloc/home_bloc.dart';
+import 'package:paytrack/features/home_screen/domain/home_bloc/home_state.dart';
 import 'package:paytrack/features/receipt_screen/presentation/page/create_receipt_screen.dart';
 import 'package:paytrack/features/receipt_screen/presentation/page/receipt_preview_screen.dart';
 import 'package:paytrack/features/receipt_screen/presentation/widgets/receipt_tile/receipt_tile.dart';
 
 class Homescreen extends StatelessWidget {
   final VoidCallback? onViewAllReceipts;
+  final VoidCallback? onReceiptSaved;
 
-  const Homescreen({super.key, this.onViewAllReceipts});
+  const Homescreen({
+    super.key,
+    this.onViewAllReceipts,
+    this.onReceiptSaved,
+  });
 
   @override
   Widget build(BuildContext context) {
     final sizes = ResponsiveSizes(context);
-    final recentReceipts = ReceiptMockData.items.take(4).toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppColors.lightGray,
-        body: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _HomeHeader(sizes: sizes),
-              Transform.translate(
-                offset: const Offset(0, -32),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: sizes.paddingMedium,
+        body: ListenableBuilder(
+          listenable: BusinessSettingsStore.instance,
+          builder: (context, _) {
+            return BlocBuilder<HomeBloc, HomeState>(
+              builder: (context, state) {
+                final summary = state.summary;
+                final currency = BusinessSettingsStore.instance.currencyCode;
+                final receivedFormatted = MoneyFormatter.format(
+                  summary.receivedThisMonth,
+                  currency,
+                );
+                final pendingFormatted = MoneyFormatter.format(
+                  summary.pendingTotal,
+                  currency,
+                );
+                final recentReceipts = summary.recentReceipts;
+
+                return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _HomeHeader(
+                    sizes: sizes,
+                    userName: summary.userName,
+                    userInitials: summary.userInitials,
+                    receivedAmount: receivedFormatted,
+                    isLoading: state.status == HomeStatus.loading &&
+                        summary.userName.isEmpty,
                   ),
-                  child: const _SummaryCardsRow(),
-                ),
-              ),
-              SizedBox(height: sizes.paddingMedium),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  sizes.paddingMedium,
-                  0,
-                  sizes.paddingMedium,
-                  sizes.paddingMedium,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppText(
-                      AppStrings.quickActions,
-                      fontSize: sizes.fontMedium,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.darkText,
+                  Transform.translate(
+                    offset: const Offset(0, -32),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: sizes.paddingMedium,
+                      ),
+                      child: _SummaryCardsRow(
+                        receivedAmount: receivedFormatted,
+                        pendingAmount: pendingFormatted,
+                      ),
                     ),
-                    SizedBox(height: sizes.paddingMedium),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _QuickActionButton(
-                            label: AppStrings.newReceipt,
-                            icon: Icons.add_rounded,
-                            color: AppColors.primaryBlue,
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const CreateReceiptScreen(),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        SizedBox(width: sizes.paddingMedium),
-                        Expanded(
-                          child: _QuickActionButton(
-                            label: AppStrings.viewPayments,
-                            icon: Icons.bar_chart_rounded,
-                            color: AppColors.emeraldGreen,
-                            onTap: onViewAllReceipts,
-                          ),
-                        ),
-                      ],
+                  ),
+                  SizedBox(height: sizes.paddingMedium),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      sizes.paddingMedium,
+                      0,
+                      sizes.paddingMedium,
+                      sizes.paddingMedium,
                     ),
-                    SizedBox(height: sizes.paddingLarge),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppText(
-                          AppStrings.recentReceipts,
+                          AppStrings.quickActions,
                           fontSize: sizes.fontMedium,
                           fontWeight: FontWeight.w700,
                           color: AppColors.darkText,
                         ),
-                        GestureDetector(
-                          onTap: onViewAllReceipts,
-                          child: AppText(
-                            AppStrings.seeAll,
-                            fontSize: sizes.fontRegular,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primaryBlue,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: sizes.paddingMedium),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.white,
-                        borderRadius: BorderRadius.circular(
-                          sizes.cardBorderRadius,
-                        ),
-                        border: Border.all(color: AppColors.mediumGray),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: AppColors.shadow,
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: List.generate(recentReceipts.length, (index) {
-                          final receipt = recentReceipts[index];
-                          return Column(
-                            children: [
-                              ReceiptTile(
-                                receipt: receipt,
-                                onTap: () {
-                                  Navigator.of(context).push(
+                        SizedBox(height: sizes.paddingMedium),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _QuickActionButton(
+                                label: AppStrings.newReceipt,
+                                icon: Icons.add_rounded,
+                                color: AppColors.primaryBlue,
+                                onTap: () async {
+                                  final saved = await Navigator.of(context).push(
                                     MaterialPageRoute(
-                                      builder: (_) => ReceiptPreviewScreen(
-                                        receipt: receipt,
+                                      builder: (_) => CreateReceiptScreen(
+                                        onReceiptSaved: onReceiptSaved,
                                       ),
                                     ),
                                   );
+                                  if (saved == true) {
+                                    onReceiptSaved?.call();
+                                  }
                                 },
                               ),
-                              if (index < recentReceipts.length - 1)
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: AppColors.mediumGray,
-                                  indent: 16,
-                                  endIndent: 16,
+                            ),
+                            SizedBox(width: sizes.paddingMedium),
+                            Expanded(
+                              child: _QuickActionButton(
+                                label: AppStrings.viewPayments,
+                                icon: Icons.bar_chart_rounded,
+                                color: AppColors.emeraldGreen,
+                                onTap: onViewAllReceipts,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: sizes.paddingLarge),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            AppText(
+                              AppStrings.recentReceipts,
+                              fontSize: sizes.fontMedium,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.darkText,
+                            ),
+                            GestureDetector(
+                              onTap: onViewAllReceipts,
+                              child: AppText(
+                                AppStrings.seeAll,
+                                fontSize: sizes.fontRegular,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primaryBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: sizes.paddingMedium),
+                        if (state.status == HomeStatus.loading &&
+                            recentReceipts.isEmpty)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: CircularProgressIndicator(),
+                            ),
+                          )
+                        else if (recentReceipts.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.all(sizes.paddingLarge),
+                            decoration: BoxDecoration(
+                              color: AppColors.white,
+                              borderRadius: BorderRadius.circular(
+                                sizes.cardBorderRadius,
+                              ),
+                              border: Border.all(color: AppColors.mediumGray),
+                            ),
+                            child: AppText(
+                              AppStrings.noRecentReceipts,
+                              fontSize: sizes.fontRegular,
+                              color: AppColors.darkGray,
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        else
+                          Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.white,
+                              borderRadius: BorderRadius.circular(
+                                sizes.cardBorderRadius,
+                              ),
+                              border: Border.all(color: AppColors.mediumGray),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: AppColors.shadow,
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
                                 ),
-                            ],
-                          );
-                        }),
-                      ),
+                              ],
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              children: List.generate(recentReceipts.length, (
+                                index,
+                              ) {
+                                final receipt = recentReceipts[index];
+                                return Column(
+                                  children: [
+                                    ReceiptTile(
+                                      receipt: receipt,
+                                      onTap: () async {
+                                        final saved =
+                                            await Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => ReceiptPreviewScreen(
+                                              receipt: receipt,
+                                              onReceiptSaved: onReceiptSaved,
+                                            ),
+                                          ),
+                                        );
+                                        if (saved == true) {
+                                          onReceiptSaved?.call();
+                                        }
+                                      },
+                                    ),
+                                    if (index < recentReceipts.length - 1)
+                                      const Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: AppColors.mediumGray,
+                                        indent: 16,
+                                        endIndent: 16,
+                                      ),
+                                  ],
+                                );
+                              }),
+                            ),
+                          ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+              },
+            );
+          },
         ),
       ),
     );
@@ -163,8 +241,18 @@ class Homescreen extends StatelessWidget {
 
 class _HomeHeader extends StatelessWidget {
   final ResponsiveSizes sizes;
+  final String userName;
+  final String userInitials;
+  final String receivedAmount;
+  final bool isLoading;
 
-  const _HomeHeader({required this.sizes});
+  const _HomeHeader({
+    required this.sizes,
+    required this.userName,
+    required this.userInitials,
+    required this.receivedAmount,
+    required this.isLoading,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +288,7 @@ class _HomeHeader extends StatelessWidget {
                     color: AppColors.white.withOpacity(0.8),
                   ),
                   AppText(
-                    'Alex Rivera',
+                    isLoading ? '...' : userName,
                     fontSize: sizes.fontXLarge,
                     fontWeight: FontWeight.w700,
                     color: AppColors.white,
@@ -219,7 +307,7 @@ class _HomeHeader extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  'AR',
+                  userInitials,
                   style: TextStyle(
                     color: AppColors.white,
                     fontSize: sizes.fontMedium,
@@ -236,44 +324,11 @@ class _HomeHeader extends StatelessWidget {
             color: AppColors.white.withOpacity(0.75),
           ),
           SizedBox(height: sizes.paddingXSmall),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              AppText(
-                '\$2,450.00',
-                fontSize: sizes.fontTitleLarge,
-                fontWeight: FontWeight.w800,
-                color: AppColors.white,
-              ),
-              SizedBox(width: sizes.paddingSmall),
-              Container(
-                margin: EdgeInsets.only(bottom: sizes.paddingXSmall),
-                padding: EdgeInsets.symmetric(
-                  horizontal: sizes.paddingSmall,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.emeraldGreen.withOpacity(0.25),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.arrow_upward_rounded,
-                      color: AppColors.emeraldGreen,
-                      size: 14,
-                    ),
-                    AppText(
-                      '+ 12.5%',
-                      fontSize: sizes.fontXSmall,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.emeraldGreen,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          AppText(
+            isLoading ? '...' : receivedAmount,
+            fontSize: sizes.fontTitleLarge,
+            fontWeight: FontWeight.w800,
+            color: AppColors.white,
           ),
         ],
       ),
@@ -282,7 +337,13 @@ class _HomeHeader extends StatelessWidget {
 }
 
 class _SummaryCardsRow extends StatelessWidget {
-  const _SummaryCardsRow();
+  final String receivedAmount;
+  final String pendingAmount;
+
+  const _SummaryCardsRow({
+    required this.receivedAmount,
+    required this.pendingAmount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +355,7 @@ class _SummaryCardsRow extends StatelessWidget {
           child: _SummaryCard(
             dotColor: AppColors.success,
             label: AppStrings.receivedLabel,
-            amount: '\$2,450.00',
+            amount: receivedAmount,
             subtitle: AppStrings.thisMonth,
             amountColor: AppColors.success,
           ),
@@ -304,7 +365,7 @@ class _SummaryCardsRow extends StatelessWidget {
           child: _SummaryCard(
             dotColor: AppColors.warning,
             label: AppStrings.pendingLabel,
-            amount: '\$890.00',
+            amount: pendingAmount,
             subtitle: AppStrings.awaiting,
             amountColor: AppColors.warning,
           ),

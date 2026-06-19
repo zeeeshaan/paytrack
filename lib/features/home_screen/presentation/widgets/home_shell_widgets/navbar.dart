@@ -19,51 +19,75 @@ class CustomBottomNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final sizes = ResponsiveSizes(context);
     final isIOS = Theme.of(context).platform == TargetPlatform.iOS;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    const navBorderColor = Color(0xFFD1D5DB);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, -6),
-          ),
-        ],
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        sizes.paddingMedium,
+        sizes.paddingXSmall,
+        sizes.paddingMedium,
+        bottomInset,
       ),
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: sizes.paddingMedium,
-            vertical: sizes.paddingSmall,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: navBorderColor,
+            width: 1.5,
           ),
-          child: GNav(
-            selectedIndex: currentIndex,
-            onTabChange: onTap,
-            haptic: true,
-            gap: sizes.paddingSmall,
-            backgroundColor: Colors.transparent,
-            activeColor: AppColors.white,
-            color: AppColors.darkGray,
-            iconSize: sizes.scale(24, tabletSize: 28),
-            padding: EdgeInsets.symmetric(
-              horizontal: sizes.paddingMedium,
-              vertical: sizes.paddingSmall + 2,
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primaryDarkest.withValues(alpha: 0.1),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+              spreadRadius: -4,
             ),
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            tabBackgroundColor: AppColors.primaryDarkest,
-            tabBorderRadius: 14,
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            textStyle: TextStyle(
-              fontSize: sizes.fontSmall,
-              fontWeight: FontWeight.w600,
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
             ),
-            tabs: _buildTabs(isIOS),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: sizes.paddingSmall,
+                vertical: sizes.paddingSmall + 2,
+              ),
+              child: GNav(
+                selectedIndex: currentIndex,
+                onTabChange: onTap,
+                haptic: true,
+                gap: sizes.paddingSmall,
+                backgroundColor: Colors.transparent,
+                activeColor: AppColors.white,
+                color: const Color(0xFF9CA3AF),
+                iconSize: sizes.scale(22, tabletSize: 26),
+                padding: EdgeInsets.symmetric(
+                  horizontal: sizes.paddingLarge,
+                  vertical: sizes.paddingMedium,
+                ),
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                tabBackgroundColor: AppColors.primaryDarkest,
+                tabBorderRadius: 22,
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                textStyle: TextStyle(
+                  fontSize: sizes.fontSmall,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
+                tabs: _buildTabs(isIOS),
+              ),
+            ),
           ),
         ),
       ),
@@ -74,15 +98,15 @@ class CustomBottomNavBar extends StatelessWidget {
     if (isIOS) {
       return [
         GButton(
-          icon: CupertinoIcons.house,
+          icon: CupertinoIcons.house_fill,
           text: AppStrings.navHome,
         ),
         GButton(
-          icon: CupertinoIcons.doc_text,
+          icon: CupertinoIcons.doc_text_fill,
           text: AppStrings.navReceipts,
         ),
         GButton(
-          icon: CupertinoIcons.settings,
+          icon: CupertinoIcons.settings_solid,
           text: AppStrings.navSettings,
         ),
       ];

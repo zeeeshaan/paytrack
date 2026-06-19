@@ -1,39 +1,47 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paytrack/core/constants/app_strings.dart';
+import 'package:paytrack/core/responsive/app_responsive.dart';
+import 'package:paytrack/features/authentication/data/models/auth_destination.dart';
+import 'package:paytrack/features/authentication/domain/login_bloc/login_bloc.dart';
+import 'package:paytrack/features/authentication/domain/login_bloc/login_event.dart';
+import 'package:paytrack/features/authentication/domain/login_bloc/login_state.dart';
 import 'package:paytrack/features/authentication/presentation/page/forget_password_screen/forget_password.dart';
 import 'package:paytrack/features/authentication/presentation/page/signup_screen/signup_screen.dart';
+import 'package:paytrack/features/business_setup/presentation/page/business_setup.dart';
+import 'package:paytrack/features/home_screen/presentation/page/home_shell_screen.dart';
+import 'package:paytrack/shared/app_widgets/app_toast.dart';
 
-import '../../../../../core/constants/app_assets.dart';
-import '../../../../../core/constants/app_strings.dart';
-import '../../../../../core/responsive/app_responsive.dart';
-import '../../../../../shared/app_widgets/app_toast.dart';
 import '../../widgets/login_widgets/header/header.dart';
 import '../../widgets/login_widgets/login_button/login_button.dart';
-import '../../widgets/login_widgets/login_divider/divider.dart';
 import '../../widgets/login_widgets/login_form/login_form.dart';
 import '../../widgets/login_widgets/login_link/singup_link.dart';
-import '../../widgets/login_widgets/social_buttons/socail_button.dart';
-class LoginScreen extends StatefulWidget {
+
+/// Login screen — UI only.
+/// Business logic lives in [LoginBloc].
+class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => LoginBloc()..add(const LoginInitialized()),
+      child: const _LoginView(),
+    );
+  }
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
-
-  String? emailError;
-  String? passwordError;
-  bool isLoading = false;
+class _LoginView extends StatefulWidget {
+  const _LoginView();
 
   @override
-  void initState() {
-    super.initState();
-    // Fix: Wrap validation methods in callbacks with no parameters
-    emailController.addListener(() => _validateEmail(emailController.text));
-    passwordController.addListener(() => _validatePassword(passwordController.text));
-  }
+  State<_LoginView> createState() => _LoginViewState();
+}
+
+class _LoginViewState extends State<_LoginView> {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  bool _didPrefillEmail = false;
 
   @override
   void dispose() {
@@ -42,121 +50,21 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _validateEmail(String value) {
-    setState(() {
-      if (value.isEmpty) {
-        emailError = AppStrings.emailRequired;
-      } else if (!_isValidEmail(value)) {
-        emailError = AppStrings.emailInvalid;
-      } else {
-        emailError = null;
-      }
-    });
+  void _prefillEmailIfNeeded(LoginState state) {
+    if (_didPrefillEmail || state.savedEmail.isEmpty) return;
+
+    emailController.text = state.savedEmail;
+    _didPrefillEmail = true;
   }
 
-  void _validatePassword(String value) {
-    setState(() {
-      if (value.isEmpty) {
-        passwordError = AppStrings.passwordRequired;
-      } else if (value.length < AppConstants.minPasswordLength) {
-        passwordError = AppStrings.passwordMinLength;
-      } else {
-        passwordError = null;
-      }
-    });
-  }
-
-  bool _isValidEmail(String email) {
-    final regex = RegExp(AppConstants.emailRegex);
-    return regex.hasMatch(email);
-  }
-
-  Future<void> _handleSignIn() async {
-    // Validate fields
-    if (emailController.text.isEmpty) {
-      _validateEmail('');
-      return;
-    }
-    if (passwordController.text.isEmpty) {
-      _validatePassword('');
-      return;
-    }
-
-    if (emailError != null || passwordError != null) {
-      await AppToast.error(
-        context,
-        message: 'Please fix errors before signing in',
-      );
-      return;
-    }
-
-    setState(() => isLoading = true);
-
-    try {
-      // TODO: Implement actual login logic here
-      await Future.delayed(Duration(seconds: 2));
-
-      if (mounted) {
-        await AppToast.success(
-          context,
-          message: AppStrings.loginSuccess,
+  void _onSignInPressed(LoginState state) {
+    context.read<LoginBloc>().add(
+          LoginSubmitted(
+            email: emailController.text,
+            password: passwordController.text,
+            rememberMe: state.rememberMe,
+          ),
         );
-        Navigator.of(context).pushReplacementNamed('/home');
-      }
-    } catch (e) {
-      if (mounted) {
-        await AppToast.error(
-          context,
-          message: AppStrings.loginFailed,
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
-      }
-    }
-  }
-
-  Future<void> _handleGoogleLogin() async {
-    setState(() => isLoading = true);
-
-    try {
-      // TODO: Implement Google login logic here
-      await Future.delayed(Duration(seconds: 2));
-
-      if (mounted) {
-        await AppToast.success(context, message: 'Google login successful!');
-      }
-    } catch (e) {
-      if (mounted) {
-        await AppToast.error(context, message: 'Google login failed');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
-      }
-    }
-  }
-
-  Future<void> _handleAppleLogin() async {
-    setState(() => isLoading = true);
-
-    try {
-      // TODO: Implement Apple login logic here
-      await Future.delayed(Duration(seconds: 2));
-
-      if (mounted) {
-        await AppToast.success(context, message: 'Apple login successful!');
-      }
-    } catch (e) {
-      if (mounted) {
-        await AppToast.error(context, message: 'Apple login failed');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
-      }
-    }
   }
 
   void _handleForgotPassword() {
@@ -173,59 +81,104 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  void _navigateAfterLogin(AuthDestination destination) {
+    final Widget nextScreen;
+
+    switch (destination) {
+      case AuthDestination.businessSetup:
+        nextScreen = const BusinessSetupScreen();
+      case AuthDestination.home:
+        nextScreen = const HomeShellScreen();
+      case AuthDestination.login:
+        return;
+    }
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (context) => nextScreen),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final sizes = ResponsiveSizes(context);
 
-    return Scaffold(
-      backgroundColor: Color(0xFFF9FAFB),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: sizes.isPhone ? sizes.paddingMedium : sizes.paddingXLarge,
-          ),
-          child: Column(
-            children: [
-              // Header - Logo, Title, Subtitle
-              LoginHeader(),
+    return BlocListener<LoginBloc, LoginState>(
+      listenWhen: (previous, current) => previous.status != current.status,
+      listener: (context, state) async {
+        _prefillEmailIfNeeded(state);
 
-              // Form Fields - Email, Password, Forgot Password
-              LoginFormFields(
-                emailController: emailController,
-                passwordController: passwordController,
-                emailError: emailError,
-                passwordError: passwordError,
-                onEmailChanged: _validateEmail,
-                onPasswordChanged: _validatePassword,
-                onForgotPassword: _handleForgotPassword,
+        if (state.status == LoginStatus.success && state.destination != null) {
+          await AppToast.success(
+            context,
+            message: AppStrings.loginSuccess,
+          );
+
+          if (!context.mounted) return;
+          _navigateAfterLogin(state.destination!);
+          return;
+        }
+
+        if (state.status == LoginStatus.failure) {
+          await AppToast.error(
+            context,
+            message: state.failureMessage ?? AppStrings.loginFailed,
+          );
+          return;
+        }
+
+        if (state.status == LoginStatus.validationError) {
+          await AppToast.error(
+            context,
+            message: 'Please fix errors before signing in',
+          );
+        }
+      },
+      child: BlocBuilder<LoginBloc, LoginState>(
+        builder: (context, state) {
+          _prefillEmailIfNeeded(state);
+
+          return Scaffold(
+            backgroundColor: const Color(0xFFF9FAFB),
+            body: SafeArea(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: sizes.isPhone
+                      ? sizes.paddingMedium
+                      : sizes.paddingXLarge,
+                ),
+                child: Column(
+                  children: [
+                    const LoginHeader(),
+                    LoginFormFields(
+                      emailController: emailController,
+                      passwordController: passwordController,
+                      emailError: state.emailError,
+                      passwordError: state.passwordError,
+                      rememberMe: state.rememberMe,
+                      onRememberMeChanged: (value) {
+                        context
+                            .read<LoginBloc>()
+                            .add(LoginRememberMeChanged(value));
+                      },
+                      onEmailChanged: (_) {},
+                      onPasswordChanged: (_) {},
+                      onForgotPassword: _handleForgotPassword,
+                    ),
+                    LoginSignInButton(
+                      onPressed: () => _onSignInPressed(state),
+                      isLoading: state.isLoading,
+                      isEnabled: !state.isLoading,
+                    ),
+                    LoginSignUpLink(
+                      onSignUpTapped: _handleSignUp,
+                    ),
+                    SizedBox(height: sizes.paddingXLarge),
+                  ],
+                ),
               ),
-
-              // Sign In Button
-              LoginSignInButton(
-                onPressed: _handleSignIn,
-                isLoading: isLoading,
-                isEnabled: !isLoading,
-              ),
-
-              // OR Divider
-              LoginDivider(),
-
-              // Google & Apple Buttons
-              LoginSocialButtons(
-                onGooglePressed: _handleGoogleLogin,
-                onApplePressed: _handleAppleLogin,
-                isLoading: isLoading,
-              ),
-
-              // Sign Up Link
-              LoginSignUpLink(
-                onSignUpTapped: _handleSignUp,
-              ),
-
-              SizedBox(height: sizes.paddingXLarge),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:paytrack/core/constants/app_strings.dart';
 import 'package:paytrack/core/services/file/temp_file_service.dart';
 import 'package:paytrack/features/receipt_screen/data/models/receipt_item.dart';
 import 'package:share_plus/share_plus.dart';
@@ -20,7 +19,7 @@ class ReceiptShareService {
   }) async {
     final file = await _tempFileService.writeTempFile(
       bytes: imageBytes,
-      fileName: 'receipt_${receipt.id}.png',
+      fileName: 'receipt.png',
     );
 
     await _shareFiles(
@@ -37,7 +36,7 @@ class ReceiptShareService {
   }) async {
     final file = await _tempFileService.writeTempFile(
       bytes: pdfBytes,
-      fileName: 'receipt_${receipt.id}.pdf',
+      fileName: 'receipt.pdf',
     );
 
     await _shareFiles(
@@ -69,10 +68,10 @@ class ReceiptShareService {
   }
 
   String _shareText(ReceiptItem receipt) {
-    return '${AppStrings.receiptLabel} #${receipt.id} — ${receipt.businessName}';
+    return 'Receipt from ${receipt.businessName}';
   }
 
   String _shareSubject(ReceiptItem receipt) {
-    return '${AppStrings.receiptLabel} ${receipt.id}';
+    return 'Receipt from ${receipt.businessName}';
   }
 }

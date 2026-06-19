@@ -1,10 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../../../../../core/helper/image_picker.dart';
 import '../../../../../core/responsive/app_responsive.dart';
-
-import 'dart:io';
-import 'package:flutter/material.dart';
-
 import '../../../../../shared/app_widgets/app_toast.dart';
 
 class BusinessLogoUpload extends StatefulWidget {
@@ -22,90 +20,19 @@ class BusinessLogoUpload extends StatefulWidget {
 }
 
 class _BusinessLogoUploadState extends State<BusinessLogoUpload> {
-  File? _selectedImage;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedImage = widget.selectedImage;
-  }
+  File? get _displayImage => widget.selectedImage;
 
   Future<void> _handleImageUpload() async {
-    try {
-      // Show dialog to choose between camera and gallery
-      final File? pickedFile = await showDialog<File?>(
-        context: context,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            backgroundColor: Colors.white,
-            title: const Text(
-              'Select Image',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF111827),
-              ),
-            ),
-            content: const Text(
-              'Choose where to pick your business logo from',
-              style: TextStyle(
-                color: Color(0xFF6B7280),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(color: Color(0xFF6B7280)),
-                ),
-              ),
-              TextButton(
-                onPressed: () async {
-                  Navigator.of(context).pop();
-                  final file = await ImagePickerHelper.pickImageFromCamera();
-                  if (mounted) {
-                    _updateImage(file);
-                  }
-                },
-                child: const Text(
-                  'Camera',
-                  style: TextStyle(color: Color(0xFF1E40AF)),
-                ),
-              ),
-              TextButton(
-                onPressed: () async {
-                  Navigator.of(context).pop();
-                  final file = await ImagePickerHelper.pickImageFromGallery();
-                  if (mounted) {
-                    _updateImage(file);
-                  }
-                },
-                child: const Text(
-                  'Gallery',
-                  style: TextStyle(color: Color(0xFF1E40AF)),
-                ),
-              ),
-            ],
-          );
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        await AppToast.error(
-          context,
-          message: 'Failed to pick image',
-        );
-      }
-    }
+    final file = await ImagePickerHelper.pickImageWithOptions(
+      context,
+      cropTitle: 'Crop Logo',
+    );
+
+    if (!mounted || file == null) return;
+    _updateImage(file);
   }
 
-  void _updateImage(File? file) {
-    if (file == null) return;
-
-    // Validate image
+  void _updateImage(File file) {
     if (!ImagePickerHelper.isValidImageFile(file)) {
       AppToast.error(
         context,
@@ -114,7 +41,6 @@ class _BusinessLogoUploadState extends State<BusinessLogoUpload> {
       return;
     }
 
-    // Validate file size
     if (!ImagePickerHelper.isValidFileSize(file)) {
       AppToast.error(
         context,
@@ -123,11 +49,6 @@ class _BusinessLogoUploadState extends State<BusinessLogoUpload> {
       return;
     }
 
-    setState(() {
-      _selectedImage = file;
-    });
-
-    // Call callback
     widget.onImageSelected?.call(file);
 
     AppToast.success(
@@ -179,42 +100,42 @@ class _BusinessLogoUploadState extends State<BusinessLogoUpload> {
               borderRadius: BorderRadius.circular(12),
               color: Colors.white,
             ),
-            child: _selectedImage != null
+            child: _displayImage != null
                 ? ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.file(
-                _selectedImage!,
-                fit: BoxFit.cover,
-              ),
-            )
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.file(
+                      _displayImage!,
+                      fit: BoxFit.cover,
+                    ),
+                  )
                 : Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.cloud_upload_outlined,
-                  size: sizes.scale(40, tabletSize: 50),
-                  color: Color(0xFF9CA3AF),
-                ),
-                SizedBox(height: sizes.paddingSmall),
-                Text(
-                  'Upload logo',
-                  style: TextStyle(
-                    fontSize: sizes.fontMedium,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF6B7280),
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.crop_rounded,
+                        size: sizes.scale(40, tabletSize: 50),
+                        color: Color(0xFF9CA3AF),
+                      ),
+                      SizedBox(height: sizes.paddingSmall),
+                      Text(
+                        'Upload logo',
+                        style: TextStyle(
+                          fontSize: sizes.fontMedium,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Tap to pick & crop · PNG, JPG',
+                        style: TextStyle(
+                          fontSize: sizes.fontSmall,
+                          color: Color(0xFF9CA3AF),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Tap to browse · PNG, JPG',
-                  style: TextStyle(
-                    fontSize: sizes.fontSmall,
-                    color: Color(0xFF9CA3AF),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ],

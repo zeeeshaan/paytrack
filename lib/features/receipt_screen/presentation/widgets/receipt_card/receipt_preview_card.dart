@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:paytrack/core/constants/app_color.dart';
 import 'package:paytrack/core/constants/app_strings.dart';
@@ -10,8 +11,14 @@ import 'package:paytrack/features/receipt_screen/data/models/receipt_item.dart';
 class ReceiptPreviewCard extends StatelessWidget {
   final ReceiptItem receipt;
   final ReceiptTemplate? template;
+  final bool showReceiptNumber;
 
-  const ReceiptPreviewCard({super.key, required this.receipt, this.template});
+  const ReceiptPreviewCard({
+    super.key,
+    required this.receipt,
+    this.template,
+    this.showReceiptNumber = true,
+  });
 
   ReceiptTemplate get _t => template ?? ReceiptTemplateStore.instance.current;
 
@@ -21,22 +28,27 @@ class ReceiptPreviewCard extends StatelessWidget {
       ReceiptLayoutType.classicGradient => _ClassicLayout(
         receipt: receipt,
         template: _t,
+        showReceiptNumber: showReceiptNumber,
       ),
       ReceiptLayoutType.modernClean => _ModernLayout(
         receipt: receipt,
         template: _t,
+        showReceiptNumber: showReceiptNumber,
       ),
       ReceiptLayoutType.boldCentered => _BoldLayout(
         receipt: receipt,
         template: _t,
+        showReceiptNumber: showReceiptNumber,
       ),
       ReceiptLayoutType.splitSidebar => _SplitLayout(
         receipt: receipt,
         template: _t,
+        showReceiptNumber: showReceiptNumber,
       ),
       ReceiptLayoutType.compactInvoice => _CompactLayout(
         receipt: receipt,
         template: _t,
+        showReceiptNumber: showReceiptNumber,
       ),
     };
   }
@@ -44,28 +56,86 @@ class ReceiptPreviewCard extends StatelessWidget {
 
 class _CardShell extends StatelessWidget {
   final ReceiptTemplate template;
+  final ReceiptItem receipt;
   final Widget child;
 
-  const _CardShell({required this.template, required this.child});
+  const _CardShell({
+    required this.template,
+    required this.receipt,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final radius = template.cardRadius;
+    final borderRadius = BorderRadius.circular(radius);
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(template.cardRadius + 4),
-        border: Border.all(color: AppColors.white.withOpacity(0.08)),
+        borderRadius: borderRadius,
+        border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 36,
+            offset: const Offset(0, 18),
+            spreadRadius: -6,
+          ),
+          BoxShadow(
+            color: template.accentColor.withValues(alpha: 0.1),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Stack(
+          children: [
+            child,
+            if (template.showPaidStamp && receipt.isFullyPaid)
+              _PaidStampLayer(template: template),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaidStampLayer extends StatelessWidget {
+  final ReceiptTemplate template;
+
+  const _PaidStampLayer({required this.template});
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Stack(
+          children: [
+            Center(
+              child: Transform.rotate(
+                angle: -0.42,
+                child: Opacity(
+                  opacity: 0.06,
+                  child: Text(
+                    AppStrings.paidStatus.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 88,
+                      fontWeight: FontWeight.w900,
+                      color: template.stampColor,
+                      letterSpacing: 14,
+                      height: 1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -75,8 +145,13 @@ class _CardShell extends StatelessWidget {
 class _ClassicLayout extends StatelessWidget {
   final ReceiptItem receipt;
   final ReceiptTemplate template;
+  final bool showReceiptNumber;
 
-  const _ClassicLayout({required this.receipt, required this.template});
+  const _ClassicLayout({
+    required this.receipt,
+    required this.template,
+    required this.showReceiptNumber,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +159,7 @@ class _ClassicLayout extends StatelessWidget {
 
     return _CardShell(
       template: template,
+      receipt: receipt,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -101,8 +177,6 @@ class _ClassicLayout extends StatelessWidget {
                 const Divider(color: AppColors.mediumGray, height: 1),
                 SizedBox(height: sizes.paddingMedium),
                 _summaryRow(sizes, AppStrings.subtotalLabel, receipt.subtotal),
-                SizedBox(height: sizes.paddingSmall),
-                _summaryRow(sizes, AppStrings.taxLabel, receipt.tax),
                 SizedBox(height: sizes.paddingMedium),
                 _totalRow(sizes),
                 SizedBox(height: sizes.paddingLarge),
@@ -116,6 +190,7 @@ class _ClassicLayout extends StatelessWidget {
   }
 
   Widget _gradientHeader(ResponsiveSizes sizes) {
+    final radius = template.cardRadius;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(sizes.paddingLarge),
@@ -125,26 +200,51 @@ class _ClassicLayout extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(radius),
+          topRight: Radius.circular(radius),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _white(
-                  receipt.businessName,
-                  sizes.fontLarge,
-                  FontWeight.w700,
-                  sizes,
+                _BusinessLogo(
+                  logoUrl: receipt.businessLogoUrl,
+                  fallbackInitials:
+                      ReceiptItem.initialsFrom(receipt.businessName),
+                  size: 48,
+                  light: true,
                 ),
-                SizedBox(height: sizes.paddingXSmall),
-                _whiteMuted(receipt.businessEmail, sizes),
+                SizedBox(width: sizes.paddingMedium),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _white(
+                        receipt.businessName,
+                        sizes.fontLarge,
+                        FontWeight.w700,
+                        sizes,
+                      ),
+                      SizedBox(height: sizes.paddingXSmall),
+                      _whiteMuted(receipt.businessEmail, sizes),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          _receiptIdBlock(sizes, light: true),
+          if (showReceiptNumber)
+            _ReceiptNumberBadge(
+              receipt: receipt,
+              sizes: sizes,
+              light: true,
+              accent: template.accentColor,
+            ),
         ],
       ),
     );
@@ -152,9 +252,13 @@ class _ClassicLayout extends StatelessWidget {
 
   Widget _billingRow(ResponsiveSizes sizes) =>
       _BillingRow(receipt: receipt, sizes: sizes);
-  Widget _tableHeader(ResponsiveSizes sizes) => _TableHeader(sizes: sizes);
+  Widget _tableHeader(ResponsiveSizes sizes) =>
+      _TableHeader(sizes: sizes, showQty: _showQtyColumn(receipt));
   Widget _tableRow(ResponsiveSizes sizes, ReceiptLineItem item) =>
-      _TableRow(sizes: sizes, item: item);
+      _TableRow(sizes: sizes, item: item, showQty: _showQtyColumn(receipt));
+
+  bool _showQtyColumn(ReceiptItem receipt) =>
+      receipt.lineItems.any((item) => item.quantity > 1);
   Widget _summaryRow(ResponsiveSizes sizes, String label, String value) =>
       _SummaryRow(sizes: sizes, label: label, value: value);
   Widget _totalRow(ResponsiveSizes sizes) => _TotalRow(
@@ -175,29 +279,8 @@ class _ClassicLayout extends StatelessWidget {
   Widget _whiteMuted(String text, ResponsiveSizes sizes) => AppText(
     text,
     fontSize: sizes.fontSmall,
-    color: AppColors.white.withOpacity(0.75),
+    color: AppColors.white.withValues(alpha: 0.75),
   );
-
-  Widget _receiptIdBlock(ResponsiveSizes sizes, {required bool light}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        AppText(
-          AppStrings.receiptLabel,
-          fontSize: sizes.fontXSmall,
-          fontWeight: FontWeight.w600,
-          color: light ? AppColors.white.withOpacity(0.7) : AppColors.darkGray,
-        ),
-        SizedBox(height: sizes.paddingXSmall),
-        AppText(
-          receipt.id,
-          fontSize: sizes.fontMedium,
-          fontWeight: FontWeight.w700,
-          color: light ? AppColors.white : AppColors.darkText,
-        ),
-      ],
-    );
-  }
 }
 
 // ─── 2. Modern Clean ────────────────────────────────────────────────────────
@@ -205,8 +288,13 @@ class _ClassicLayout extends StatelessWidget {
 class _ModernLayout extends StatelessWidget {
   final ReceiptItem receipt;
   final ReceiptTemplate template;
+  final bool showReceiptNumber;
 
-  const _ModernLayout({required this.receipt, required this.template});
+  const _ModernLayout({
+    required this.receipt,
+    required this.template,
+    required this.showReceiptNumber,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -214,6 +302,7 @@ class _ModernLayout extends StatelessWidget {
 
     return _CardShell(
       template: template,
+      receipt: receipt,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -232,6 +321,13 @@ class _ModernLayout extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _BusinessLogo(
+                      logoUrl: receipt.businessLogoUrl,
+                      fallbackInitials:
+                          ReceiptItem.initialsFrom(receipt.businessName),
+                      size: 44,
+                    ),
+                    SizedBox(width: sizes.paddingMedium),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,22 +347,25 @@ class _ModernLayout extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: sizes.paddingSmall,
-                        vertical: sizes.paddingXSmall,
+                    if (showReceiptNumber)
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: sizes.paddingSmall,
+                          vertical: sizes.paddingXSmall,
+                        ),
+                        decoration: BoxDecoration(
+                          color: template.accentColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: AppText(
+                          receipt.isDraft
+                              ? 'DRAFT'
+                              : receipt.formattedReceiptNumber,
+                          fontSize: sizes.fontSmall,
+                          fontWeight: FontWeight.w700,
+                          color: template.accentColor,
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: template.accentColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: AppText(
-                        receipt.id,
-                        fontSize: sizes.fontSmall,
-                        fontWeight: FontWeight.w700,
-                        color: template.accentColor,
-                      ),
-                    ),
                   ],
                 ),
                 SizedBox(height: sizes.paddingMedium),
@@ -297,7 +396,7 @@ class _ModernLayout extends StatelessWidget {
                         sizes,
                         AppStrings.billedTo,
                         receipt.clientName,
-                        receipt.clientEmail,
+                        null,
                       ),
                     ),
                     SizedBox(width: sizes.paddingSmall),
@@ -325,21 +424,11 @@ class _ModernLayout extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppText(
-                                  item.name,
-                                  fontSize: sizes.fontRegular,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.darkText,
-                                ),
-                                AppText(
-                                  'Qty: ${item.quantity}',
-                                  fontSize: sizes.fontSmall,
-                                  color: AppColors.darkGray,
-                                ),
-                              ],
+                            child: AppText(
+                              item.name,
+                              fontSize: sizes.fontRegular,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.darkText,
                             ),
                           ),
                           AppText(
@@ -355,8 +444,6 @@ class _ModernLayout extends StatelessWidget {
                 ),
                 SizedBox(height: sizes.paddingSmall),
                 _summaryRow(sizes, AppStrings.subtotalLabel, receipt.subtotal),
-                SizedBox(height: sizes.paddingXSmall),
-                _summaryRow(sizes, AppStrings.taxLabel, receipt.tax),
                 SizedBox(height: sizes.paddingMedium),
                 Container(
                   width: double.infinity,
@@ -439,8 +526,13 @@ class _ModernLayout extends StatelessWidget {
 class _BoldLayout extends StatelessWidget {
   final ReceiptItem receipt;
   final ReceiptTemplate template;
+  final bool showReceiptNumber;
 
-  const _BoldLayout({required this.receipt, required this.template});
+  const _BoldLayout({
+    required this.receipt,
+    required this.template,
+    required this.showReceiptNumber,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -454,6 +546,7 @@ class _BoldLayout extends StatelessWidget {
 
     return _CardShell(
       template: template,
+      receipt: receipt,
       child: Column(
         children: [
           Container(
@@ -462,8 +555,8 @@ class _BoldLayout extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  template.headerStart.withOpacity(0.12),
-                  template.headerEnd.withOpacity(0.06),
+                  template.headerStart.withValues(alpha: 0.12),
+                  template.headerEnd.withValues(alpha: 0.06),
                 ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -471,23 +564,12 @@ class _BoldLayout extends StatelessWidget {
             ),
             child: Column(
               children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [template.headerStart, template.headerEnd],
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    initials,
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: sizes.fontLarge,
-                      fontWeight: FontWeight.w800,
-                    ),
+                _BusinessLogo(
+                  logoUrl: receipt.businessLogoUrl,
+                  fallbackInitials: initials,
+                  size: 64,
+                  accentGradient: LinearGradient(
+                    colors: [template.headerStart, template.headerEnd],
                   ),
                 ),
                 SizedBox(height: sizes.paddingMedium),
@@ -506,22 +588,25 @@ class _BoldLayout extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 SizedBox(height: sizes.paddingMedium),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: sizes.paddingMedium,
-                    vertical: sizes.paddingSmall,
+                if (showReceiptNumber)
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: sizes.paddingMedium,
+                      vertical: sizes.paddingSmall,
+                    ),
+                    decoration: BoxDecoration(
+                      color: template.accentColor,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: AppText(
+                      receipt.isDraft
+                          ? 'DRAFT'
+                          : '${AppStrings.receiptLabel} · ${receipt.formattedReceiptNumber}',
+                      fontSize: sizes.fontSmall,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.white,
+                    ),
                   ),
-                  decoration: BoxDecoration(
-                    color: template.accentColor,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: AppText(
-                    '${AppStrings.receiptLabel} · ${receipt.id}',
-                    fontSize: sizes.fontSmall,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.white,
-                  ),
-                ),
               ],
             ),
           ),
@@ -565,21 +650,11 @@ class _BoldLayout extends StatelessWidget {
                         ),
                         SizedBox(width: sizes.paddingMedium),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppText(
-                                item.name,
-                                fontSize: sizes.fontRegular,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.darkText,
-                              ),
-                              AppText(
-                                '× ${item.quantity}',
-                                fontSize: sizes.fontSmall,
-                                color: AppColors.darkGray,
-                              ),
-                            ],
+                          child: AppText(
+                            item.name,
+                            fontSize: sizes.fontRegular,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.darkText,
                           ),
                         ),
                         AppText(
@@ -623,8 +698,13 @@ class _BoldLayout extends StatelessWidget {
 class _SplitLayout extends StatelessWidget {
   final ReceiptItem receipt;
   final ReceiptTemplate template;
+  final bool showReceiptNumber;
 
-  const _SplitLayout({required this.receipt, required this.template});
+  const _SplitLayout({
+    required this.receipt,
+    required this.template,
+    required this.showReceiptNumber,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -632,6 +712,7 @@ class _SplitLayout extends StatelessWidget {
 
     return _CardShell(
       template: template,
+      receipt: receipt,
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -645,10 +726,22 @@ class _SplitLayout extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(template.cardRadius),
+                  bottomLeft: Radius.circular(template.cardRadius),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _BusinessLogo(
+                    logoUrl: receipt.businessLogoUrl,
+                    fallbackInitials:
+                        ReceiptItem.initialsFrom(receipt.businessName),
+                    size: 40,
+                    light: true,
+                  ),
+                  SizedBox(height: sizes.paddingSmall),
                   AppText(
                     receipt.businessName,
                     fontSize: sizes.fontSmall,
@@ -664,18 +757,20 @@ class _SplitLayout extends StatelessWidget {
                     maxLines: 3,
                   ),
                   const Spacer(),
-                  AppText(
-                    AppStrings.receiptLabel,
-                    fontSize: sizes.fontXSmall,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.white.withOpacity(0.7),
-                  ),
-                  AppText(
-                    receipt.id,
-                    fontSize: sizes.fontSmall,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.white,
-                  ),
+                  if (showReceiptNumber) ...[
+                    AppText(
+                      AppStrings.receiptLabel,
+                      fontSize: sizes.fontXSmall,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.white.withOpacity(0.7),
+                    ),
+                    AppText(
+                      receipt.isDraft ? 'DRAFT' : receipt.formattedReceiptNumber,
+                      fontSize: sizes.fontSmall,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.white,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -687,9 +782,16 @@ class _SplitLayout extends StatelessWidget {
                   children: [
                     _BillingRow(receipt: receipt, sizes: sizes),
                     SizedBox(height: sizes.paddingMedium),
-                    _TableHeader(sizes: sizes),
+                    _TableHeader(
+                      sizes: sizes,
+                      showQty: receipt.lineItems.any((i) => i.quantity > 1),
+                    ),
                     ...receipt.lineItems.map(
-                      (i) => _TableRow(sizes: sizes, item: i),
+                      (i) => _TableRow(
+                        sizes: sizes,
+                        item: i,
+                        showQty: receipt.lineItems.any((x) => x.quantity > 1),
+                      ),
                     ),
                     SizedBox(height: sizes.paddingSmall),
                     const Divider(color: AppColors.mediumGray, height: 1),
@@ -698,12 +800,6 @@ class _SplitLayout extends StatelessWidget {
                       sizes: sizes,
                       label: AppStrings.subtotalLabel,
                       value: receipt.subtotal,
-                    ),
-                    SizedBox(height: sizes.paddingXSmall),
-                    _SummaryRow(
-                      sizes: sizes,
-                      label: AppStrings.taxLabel,
-                      value: receipt.tax,
                     ),
                     SizedBox(height: sizes.paddingSmall),
                     _TotalRow(
@@ -729,8 +825,13 @@ class _SplitLayout extends StatelessWidget {
 class _CompactLayout extends StatelessWidget {
   final ReceiptItem receipt;
   final ReceiptTemplate template;
+  final bool showReceiptNumber;
 
-  const _CompactLayout({required this.receipt, required this.template});
+  const _CompactLayout({
+    required this.receipt,
+    required this.template,
+    required this.showReceiptNumber,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -738,6 +839,7 @@ class _CompactLayout extends StatelessWidget {
 
     return _CardShell(
       template: template,
+      receipt: receipt,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -747,32 +849,51 @@ class _CompactLayout extends StatelessWidget {
               horizontal: sizes.paddingLarge,
               vertical: sizes.paddingMedium,
             ),
-            color: template.headerStart,
+            decoration: BoxDecoration(
+              color: template.headerStart,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(template.cardRadius),
+                topRight: Radius.circular(template.cardRadius),
+              ),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Row(
                   children: [
-                    AppText(
-                      receipt.businessName,
-                      fontSize: sizes.fontMedium,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.white,
+                    _BusinessLogo(
+                      logoUrl: receipt.businessLogoUrl,
+                      fallbackInitials:
+                          ReceiptItem.initialsFrom(receipt.businessName),
+                      size: 36,
+                      light: true,
                     ),
-                    AppText(
-                      receipt.businessEmail,
-                      fontSize: sizes.fontXSmall,
-                      color: AppColors.white.withOpacity(0.75),
+                    SizedBox(width: sizes.paddingSmall),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          receipt.businessName,
+                          fontSize: sizes.fontMedium,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.white,
+                        ),
+                        AppText(
+                          receipt.businessEmail,
+                          fontSize: sizes.fontXSmall,
+                          color: AppColors.white.withOpacity(0.75),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                AppText(
-                  receipt.id,
-                  fontSize: sizes.fontSmall,
-                  fontWeight: FontWeight.w700,
-                  color: template.accentColor,
-                ),
+                if (showReceiptNumber)
+                  AppText(
+                    receipt.isDraft ? 'DRAFT' : receipt.formattedReceiptNumber,
+                    fontSize: sizes.fontSmall,
+                    fontWeight: FontWeight.w700,
+                    color: template.accentColor,
+                  ),
               ],
             ),
           ),
@@ -800,12 +921,9 @@ class _CompactLayout extends StatelessWidget {
                         child: Row(
                           children: [
                             Expanded(
-                              flex: 5,
                               child: _label(AppStrings.itemLabel, sizes),
                             ),
-                            Expanded(child: _label(AppStrings.qtyLabel, sizes)),
                             Expanded(
-                              flex: 3,
                               child: Align(
                                 alignment: Alignment.centerRight,
                                 child: _label(AppStrings.amountLabel, sizes),
@@ -828,7 +946,6 @@ class _CompactLayout extends StatelessWidget {
                           child: Row(
                             children: [
                               Expanded(
-                                flex: 5,
                                 child: AppText(
                                   item.name,
                                   fontSize: sizes.fontSmall,
@@ -836,14 +953,6 @@ class _CompactLayout extends StatelessWidget {
                                 ),
                               ),
                               Expanded(
-                                child: AppText(
-                                  '${item.quantity}',
-                                  fontSize: sizes.fontSmall,
-                                  color: AppColors.darkGray,
-                                ),
-                              ),
-                              Expanded(
-                                flex: 3,
                                 child: Align(
                                   alignment: Alignment.centerRight,
                                   child: AppText(
@@ -879,12 +988,6 @@ class _CompactLayout extends StatelessWidget {
                           label: AppStrings.subtotalLabel,
                           value: receipt.subtotal,
                         ),
-                        SizedBox(height: sizes.paddingXSmall),
-                        _SummaryRow(
-                          sizes: sizes,
-                          label: AppStrings.taxLabel,
-                          value: receipt.tax,
-                        ),
                         SizedBox(height: sizes.paddingSmall),
                         const Divider(color: AppColors.mediumGray, height: 1),
                         SizedBox(height: sizes.paddingSmall),
@@ -917,6 +1020,85 @@ class _CompactLayout extends StatelessWidget {
 
 // ─── Shared helpers ─────────────────────────────────────────────────────────
 
+class _ReceiptNumberBadge extends StatelessWidget {
+  final ReceiptItem receipt;
+  final ResponsiveSizes sizes;
+  final bool light;
+  final Color? accent;
+
+  const _ReceiptNumberBadge({
+    required this.receipt,
+    required this.sizes,
+    this.light = false,
+    this.accent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (receipt.isDraft) {
+      return Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: sizes.paddingSmall,
+          vertical: sizes.paddingXSmall,
+        ),
+        decoration: BoxDecoration(
+          color: light
+              ? AppColors.white.withValues(alpha: 0.14)
+              : AppColors.lightGray,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: light
+                ? AppColors.white.withValues(alpha: 0.35)
+                : AppColors.mediumGray,
+          ),
+        ),
+        child: AppText(
+          'DRAFT',
+          fontSize: sizes.fontSmall,
+          fontWeight: FontWeight.w800,
+          color: light ? AppColors.white : AppColors.darkGray,
+        ),
+      );
+    }
+
+    final labelColor =
+        light ? AppColors.white.withValues(alpha: 0.7) : AppColors.darkGray;
+    final valueColor = light ? AppColors.white : AppColors.darkText;
+    final chipColor = light
+        ? AppColors.white.withValues(alpha: 0.12)
+        : (accent ?? AppColors.primaryBlue).withValues(alpha: 0.1);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        AppText(
+          AppStrings.receiptLabel,
+          fontSize: sizes.fontXSmall,
+          fontWeight: FontWeight.w600,
+          color: labelColor,
+        ),
+        SizedBox(height: sizes.paddingXSmall),
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: sizes.paddingSmall,
+            vertical: 4,
+          ),
+          decoration: BoxDecoration(
+            color: chipColor,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: AppText(
+            receipt.formattedReceiptNumber,
+            fontSize: sizes.fontSmall,
+            fontWeight: FontWeight.w800,
+            color: valueColor,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _BillingRow extends StatelessWidget {
   final ReceiptItem receipt;
   final ResponsiveSizes sizes;
@@ -940,12 +1122,26 @@ class _BillingRow extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: AppColors.darkText,
               ),
-              SizedBox(height: sizes.paddingXSmall),
-              AppText(
-                receipt.clientEmail,
-                fontSize: sizes.fontSmall,
-                color: AppColors.darkGray,
-              ),
+              if (receipt.projectName != null &&
+                  receipt.projectName!.trim().isNotEmpty) ...[
+                SizedBox(height: sizes.paddingSmall),
+                _sectionLabel(sizes, AppStrings.projectNameLabel.toUpperCase()),
+                SizedBox(height: sizes.paddingXSmall),
+                AppText(
+                  receipt.projectName!,
+                  fontSize: sizes.fontSmall,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.darkText,
+                ),
+              ],
+              if (receipt.notes != null && receipt.notes!.trim().isNotEmpty) ...[
+                SizedBox(height: sizes.paddingSmall),
+                AppText(
+                  receipt.notes!,
+                  fontSize: sizes.fontSmall,
+                  color: AppColors.darkGray,
+                ),
+              ],
             ],
           ),
         ),
@@ -969,25 +1165,40 @@ class _BillingRow extends StatelessWidget {
 
 class _TableHeader extends StatelessWidget {
   final ResponsiveSizes sizes;
+  final bool showQty;
 
-  const _TableHeader({required this.sizes});
+  const _TableHeader({required this.sizes, this.showQty = false});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(bottom: sizes.paddingSmall),
-      child: Row(
-        children: [
-          Expanded(flex: 5, child: _sectionLabel(sizes, AppStrings.itemLabel)),
-          Expanded(child: _sectionLabel(sizes, AppStrings.qtyLabel)),
-          Expanded(
-            flex: 3,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _sectionLabel(sizes, AppStrings.amountLabel),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: sizes.paddingSmall,
+          vertical: sizes.paddingSmall,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.lightGray,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: showQty ? 5 : 1,
+              child: _sectionLabel(sizes, AppStrings.itemLabel),
             ),
-          ),
-        ],
+            if (showQty)
+              Expanded(child: _sectionLabel(sizes, AppStrings.qtyLabel)),
+            Expanded(
+              flex: showQty ? 3 : 1,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _sectionLabel(sizes, AppStrings.amountLabel),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -996,8 +1207,13 @@ class _TableHeader extends StatelessWidget {
 class _TableRow extends StatelessWidget {
   final ResponsiveSizes sizes;
   final ReceiptLineItem item;
+  final bool showQty;
 
-  const _TableRow({required this.sizes, required this.item});
+  const _TableRow({
+    required this.sizes,
+    required this.item,
+    this.showQty = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1006,7 +1222,7 @@ class _TableRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            flex: 5,
+            flex: showQty ? 5 : 1,
             child: AppText(
               item.name,
               fontSize: sizes.fontRegular,
@@ -1014,15 +1230,16 @@ class _TableRow extends StatelessWidget {
               color: AppColors.darkText,
             ),
           ),
-          Expanded(
-            child: AppText(
-              '${item.quantity}',
-              fontSize: sizes.fontRegular,
-              color: AppColors.darkGray,
+          if (showQty)
+            Expanded(
+              child: AppText(
+                '${item.quantity}',
+                fontSize: sizes.fontRegular,
+                color: AppColors.darkGray,
+              ),
             ),
-          ),
           Expanded(
-            flex: 3,
+            flex: showQty ? 3 : 1,
             child: Align(
               alignment: Alignment.centerRight,
               child: AppText(
@@ -1043,11 +1260,13 @@ class _SummaryRow extends StatelessWidget {
   final ResponsiveSizes sizes;
   final String label;
   final String value;
+  final bool highlight;
 
   const _SummaryRow({
     required this.sizes,
     required this.label,
     required this.value,
+    this.highlight = false,
   });
 
   @override
@@ -1060,7 +1279,7 @@ class _SummaryRow extends StatelessWidget {
           value,
           fontSize: sizes.fontRegular,
           fontWeight: FontWeight.w600,
-          color: AppColors.darkText,
+          color: highlight ? AppColors.warning : AppColors.darkText,
         ),
       ],
     );
@@ -1089,11 +1308,21 @@ class _TotalRow extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: AppColors.darkText,
         ),
-        AppText(
-          total,
-          fontSize: sizes.fontXLarge,
-          fontWeight: FontWeight.w800,
-          color: accent,
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: sizes.paddingMedium,
+            vertical: sizes.paddingXSmall,
+          ),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: AppText(
+            total,
+            fontSize: sizes.fontXLarge,
+            fontWeight: FontWeight.w800,
+            color: accent,
+          ),
         ),
       ],
     );
@@ -1113,39 +1342,274 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPaid = receipt.status == ReceiptStatus.paid;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: AppText(
-            AppStrings.thankYouMessage,
-            fontSize: sizes.fontSmall,
-            color: AppColors.darkGray,
+        _PaymentSummary(
+          receipt: receipt,
+          template: template,
+          sizes: sizes,
+        ),
+        Padding(
+          padding: EdgeInsets.only(top: sizes.paddingSmall),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.only(top: sizes.paddingMedium),
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: AppColors.mediumGray, width: 1),
+              ),
+            ),
+            child: AppText(
+              AppStrings.thankYouMessage,
+              fontSize: sizes.fontSmall,
+              color: AppColors.darkGray,
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
-        if (isPaid && template.showPaidStamp)
-          Transform.rotate(
-            angle: -0.12,
-            child: Container(
+      ],
+    );
+  }
+}
+
+class _PaymentSummary extends StatelessWidget {
+  final ReceiptItem receipt;
+  final ReceiptTemplate template;
+  final ResponsiveSizes sizes;
+
+  const _PaymentSummary({
+    required this.receipt,
+    required this.template,
+    required this.sizes,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (receipt.amountPaid <= 0 && receipt.isFullyPaid) {
+      return const SizedBox.shrink();
+    }
+
+    final isFullyPaid = receipt.isFullyPaid;
+
+    if (isFullyPaid) {
+      return Container(
+        width: double.infinity,
+        margin: EdgeInsets.only(
+          top: sizes.paddingSmall,
+          bottom: sizes.paddingMedium,
+        ),
+        padding: EdgeInsets.symmetric(
+          horizontal: sizes.paddingMedium,
+          vertical: sizes.paddingMedium,
+        ),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              _darken(template.stampColor, 0.35),
+              template.stampColor,
+            ],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: template.stampColor.withValues(alpha: 0.35),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.white.withValues(alpha: 0.18),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.check_rounded,
+                color: AppColors.white,
+                size: 22,
+              ),
+            ),
+            SizedBox(width: sizes.paddingMedium),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    AppStrings.amountPaidLabel,
+                    fontSize: sizes.fontXSmall,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.white.withValues(alpha: 0.8),
+                  ),
+                  SizedBox(height: 2),
+                  AppText(
+                    receipt.formattedAmountPaid,
+                    fontSize: sizes.fontLarge,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.white,
+                  ),
+                ],
+              ),
+            ),
+            Container(
               padding: EdgeInsets.symmetric(
                 horizontal: sizes.paddingMedium,
                 vertical: sizes.paddingSmall,
               ),
               decoration: BoxDecoration(
-                border: Border.all(color: template.stampColor, width: 2),
+                border: Border.all(
+                  color: AppColors.white.withValues(alpha: 0.9),
+                  width: 2,
+                ),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: AppText(
+              child: Text(
                 AppStrings.paidStatus.toUpperCase(),
-                fontSize: sizes.fontSmall,
-                fontWeight: FontWeight.w800,
-                color: template.stampColor,
+                style: TextStyle(
+                  fontSize: sizes.fontSmall,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.white,
+                  letterSpacing: 2.5,
+                ),
               ),
             ),
-          ),
-      ],
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(
+        top: sizes.paddingSmall,
+        bottom: sizes.paddingMedium,
+      ),
+      padding: EdgeInsets.all(sizes.paddingMedium),
+      decoration: BoxDecoration(
+        color: AppColors.primaryDark.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.mediumGray),
+      ),
+      child: Column(
+        children: [
+          if (receipt.amountPaid > 0) ...[
+            _SummaryRow(
+              sizes: sizes,
+              label: AppStrings.amountPaidLabel,
+              value: receipt.formattedAmountPaid,
+            ),
+            if (receipt.amountPending > 0) ...[
+              SizedBox(height: sizes.paddingSmall),
+              const Divider(color: AppColors.mediumGray, height: 1),
+              SizedBox(height: sizes.paddingSmall),
+            ],
+          ],
+          if (receipt.amountPending > 0)
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(
+                horizontal: sizes.paddingSmall,
+                vertical: sizes.paddingSmall,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: AppColors.warning.withValues(alpha: 0.35),
+                ),
+              ),
+              child: _SummaryRow(
+                sizes: sizes,
+                label: AppStrings.paymentLeftLabel,
+                value: receipt.formattedAmountPending,
+                highlight: true,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static Color _darken(Color color, double amount) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl
+        .withLightness((hsl.lightness - amount).clamp(0.0, 1.0))
+        .toColor();
+  }
+}
+
+class _BusinessLogo extends StatelessWidget {
+  final String? logoUrl;
+  final String fallbackInitials;
+  final double size;
+  final bool light;
+  final Gradient? accentGradient;
+
+  const _BusinessLogo({
+    required this.logoUrl,
+    required this.fallbackInitials,
+    required this.size,
+    this.light = false,
+    this.accentGradient,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (logoUrl != null && logoUrl!.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.2),
+        child: CachedNetworkImage(
+          imageUrl: logoUrl!,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          placeholder: (_, __) => _fallback(),
+          errorWidget: (_, __, ___) => _fallback(),
+        ),
+      );
+    }
+
+    return _fallback();
+  }
+
+  Widget _fallback() {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: accentGradient ??
+            LinearGradient(
+              colors: light
+                  ? [
+                      AppColors.white.withOpacity(0.25),
+                      AppColors.white.withOpacity(0.12),
+                    ]
+                  : [
+                      AppColors.primaryBlue.withOpacity(0.15),
+                      AppColors.primaryBlue.withOpacity(0.08),
+                    ],
+            ),
+        borderRadius: BorderRadius.circular(size * 0.2),
+        border: light
+            ? Border.all(color: AppColors.white.withOpacity(0.3))
+            : null,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        fallbackInitials,
+        style: TextStyle(
+          color: light ? AppColors.white : AppColors.primaryBlue,
+          fontSize: size * 0.32,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }
